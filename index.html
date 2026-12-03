@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="en">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="utf-8">
+<title>Telepathy Love Robots</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#150d1f">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a night-club stage up top (canvas), transport + song map under it, dance picker and live servo readout in a side rail, choreography sheet below. Single dark "stage" look on purpose. */
+:root{
+  --bg:#150d1f; --panel:#1d1330; --panel2:#271a3d; --line:#3a2a54;
+  --fg:#f5eff9; --muted:#b2a2c8; --faint:#7d6d96;
+  --rose:#ff86b4; --peri:#9fb3ff; --amber:#ffbf85; --mint:#9fe3d4;
+  --display:'Bricolage Grotesque','Trebuchet MS',system-ui,sans-serif;
+  --body:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1280px;margin:0 auto;padding-block:26px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:22px}
+a{color:var(--peri)}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--rose);margin:0 0 6px}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,6vw,64px);line-height:.95;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1 .by{display:block;font-weight:500;font-size:.36em;letter-spacing:0;color:var(--muted);margin-top:10px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;max-width:560px;justify-content:flex-end}
+.fact{font-family:var(--mono);font-size:12.5px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fact b{color:var(--rose);font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+@media (max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.stage{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0b0612}
+#stage{display:block;width:100%}
+.hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.pill{font-family:var(--mono);font-size:12px;padding:5px 10px;border-radius:999px;background:rgba(12,7,20,.72);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(6px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:0}
+.dancename{font-family:var(--display);font-weight:700;font-size:15px}
+.transport{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,.btn{font:600 13.5px/1 var(--body);color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:hover,.btn:hover{border-color:var(--muted)}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.play{background:var(--rose);color:#2a0d1c;border-color:var(--rose);min-width:96px;justify-content:center}
+.play:hover{border-color:#fff}
+.time{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.beats{display:flex;gap:5px}
+.beats span{width:12px;height:12px;border-radius:3px;background:var(--panel2);border:1px solid var(--line)}
+.beats span.on{background:var(--rose);border-color:var(--rose);box-shadow:0 0 10px var(--rose)}
+.beats span.on.one{background:#fff;border-color:#fff;box-shadow:0 0 12px #fff}
+.spacer{flex:1}
+#tl{display:block;width:100%;height:64px;border-radius:10px;cursor:pointer;background:var(--panel)}
+.sync{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.sync label.field{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.sync input[type=number]{width:78px;font:600 13px var(--mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.btn{position:relative}
+.small{padding:8px 10px;font-size:12.5px}
+.status{font-size:13px;color:var(--muted);flex-basis:100%;margin:0}
+.status b{color:var(--fg)}
+.rail h2,.sheet h2{font-family:var(--display);font-weight:700;font-size:19px;margin:0}
+.rail{display:flex;flex-direction:column;gap:12px;min-width:0}
+.dances{display:flex;flex-direction:column;gap:8px}
+.dance{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 10px;text-align:left;padding:12px;border-radius:12px;align-items:start;line-height:1.35}
+.dance .k{font-family:var(--mono);font-size:12px;color:var(--faint);grid-row:span 2;padding-top:2px}
+.dance .n{font-family:var(--display);font-weight:700;font-size:16px}
+.dance .lv{font-family:var(--mono);font-size:11px;padding:3px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.dance .d{grid-column:2 / 4;font-weight:500;font-size:13px;color:var(--muted)}
+.dance[aria-pressed=true]{background:#3a1f3c;border-color:var(--rose)}
+.dance[aria-pressed=true] .k{color:var(--rose)}
+.lv.Easy{color:var(--mint);border-color:#2f5a52}.lv.Medium{color:var(--amber);border-color:#5d4630}.lv.Hard{color:var(--rose);border-color:#6a2f48}
+.panel{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:14px;display:flex;flex-direction:column;gap:10px}
+.robots{display:flex;gap:6px;flex-wrap:wrap}
+.robots button{padding:7px 10px;font-family:var(--mono);font-size:12px}
+.robots button i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.robots button[aria-pressed=true]{border-color:var(--fg);background:var(--bg)}
+.servos{display:grid;grid-template-columns:auto minmax(0,1fr) 52px;gap:5px 10px;align-items:center;font-family:var(--mono);font-size:12px}
+.servos .lb{color:var(--muted);white-space:nowrap}
+.servos .bar{height:6px;border-radius:3px;background:var(--bg);position:relative;overflow:hidden}
+.servos .bar i{position:absolute;top:0;bottom:0;background:var(--peri);border-radius:3px}
+.servos .bar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line)}
+.servos .v{text-align:right;font-variant-numeric:tabular-nums}
+.hint{font-size:12.5px;color:var(--faint);margin:0}
+textarea{width:100%;height:160px;font:11.5px/1.4 var(--mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+.sheet{display:flex;flex-direction:column;gap:12px}
+.sheet .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}
+.sheet .sub{color:var(--muted);font-size:14px;margin:0;max-width:70ch}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:13.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:600;background:var(--panel)}
+tr:last-child td{border-bottom:0}
+td.sec{font-family:var(--display);font-weight:700;white-space:nowrap}
+td.sec i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:8px}
+.mv{display:inline-block;font-size:12.5px;padding:2px 8px;margin:2px 4px 2px 0;border-radius:6px;background:var(--panel2);white-space:nowrap}
+.mv small{font-family:var(--mono);color:var(--faint);margin-left:4px}
+.mono{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.note{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel);font-size:13.5px;color:var(--muted)}
+.note b{display:block;color:var(--fg);font-family:var(--display);font-size:15px;margin-bottom:4px}
+.songmap{font-family:var(--mono);font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 14px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);font-weight:600;padding:10px 16px;border-radius:10px;font-size:13.5px;z-index:20}
+@media (max-width:520px){.facts{justify-content:flex-start}.hud .dancename{display:none}}
+@media (prefers-reduced-motion:reduce){.beats span.on{box-shadow:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow">Robot choreography · preview 1</p>
+      <h1>Telepathy Love <span class="by">BNYX® &amp; Clara La San · <a href="https://music.yandex.uz/album/42127189/track/144313363" target="_blank" rel="noopener">listen on Yandex Music</a></span></h1>
+    </div>
+    <div class="facts">
+      <span class="fact"><b id="fBpm">130</b> BPM</span>
+      <span class="fact">G minor · 6A</span>
+      <span class="fact">4/4</span>
+      <span class="fact">1 bar = <b id="fBar">1.846</b> s</span>
+      <span class="fact">96 bars · 2:57</span>
+      <span class="fact">5 robots × 10 servos</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <div class="stage">
+        <canvas id="stage" aria-label="Five robots dancing on a stage"></canvas>
+        <div class="hud">
+          <span class="pill" id="hudSec"><span class="dot"></span>Intro</span>
+          <span class="pill dancename" id="hudDance">Circuit Bounce</span>
+          <span class="pill" id="hudBar">Bar 1 · 1</span>
+        </div>
+      </div>
+
+      <div class="transport">
+        <button class="play" id="play" aria-label="Play">▶ Play</button>
+        <button id="restart" class="small" aria-label="Back to start">⏮ Start</button>
+        <div class="beats" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <span class="time" id="time">0:00 / 0:00</span>
+        <span class="spacer"></span>
+        <span class="time" id="srcLabel">Source: guide beat</span>
+      </div>
+
+      <canvas id="tl" aria-label="Song map, click to jump"></canvas>
+
+      <div class="sync">
+        <label class="btn small" for="file">🎵 <span id="fileLbl">Try another audio file</span><input type="file" id="file" accept="audio/*"></label>
+        <button class="small" id="useGuide" hidden>Back to Telepathy Love</button>
+        <label class="field" for="bpm">BPM <input type="number" id="bpm" min="60" max="200" step="0.1" value="130"></label>
+        <button class="small" id="tap" title="Tap along on each beat">Tap tempo</button>
+        <label class="field" for="offset">Bar 1 at <input type="number" id="offset" min="0" max="10" step="0.001" value="0.015"> s</label>
+        <button class="small" id="mark" title="While playing, press on a downbeat">Mark bar 1 here</button>
+        <p class="status" id="status">Loading <b>Telepathy Love</b>…</p>
+      </div>
+    </div>
+
+    <aside class="rail">
+      <h2>Six dances</h2>
+      <p class="hint">Pick a dance to start it from the top with the song. Keys 1–6 work too.</p>
+      <div class="dances" id="dances"></div>
+      <div class="panel">
+        <h2>Servo readout</h2>
+        <div class="robots" id="robotPick"></div>
+        <div class="servos" id="servos"></div>
+        <p class="hint">Live joint angles in degrees from the neutral stance. R/L are the robot's own sides, facing the audience.</p>
+        <button id="copy">Copy servo script (JSON)</button>
+        <textarea id="scriptOut" hidden readonly aria-label="Servo script"></textarea>
+      </div>
+    </aside>
+  </div>
+
+  <section class="sheet">
+    <div class="head">
+      <h2 id="sheetTitle">Choreography sheet</h2>
+      <span class="mono" id="sheetMeta"></span>
+    </div>
+    <p class="sub" id="sheetDesc"></p>
+    <div class="songmap" id="songmap"></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Section</th><th>Formation</th><th>Moves (bars)</th><th>Canon</th><th>Mirroring</th></tr></thead>
+      <tbody id="sheetBody"></tbody>
+    </table></div>
+    <div class="notes">
+      <div class="note"><b>Joints used</b>Head roll, torso lean, 2 × shoulder, 2 × elbow, 2 × hip, 2 × knee. Spins, hops and stage position are exported as separate tracks so you can map them to the robot's own walking and turning gait.</div>
+      <div class="note"><b>Servo speed</b>Pop-hit moves reach each pose in about a third of a beat (≈150 ms at 130 BPM). Servos need roughly 0.15 s per 60° or faster. Slower robots should use Heartbeat Half-Time.</div>
+      <div class="note"><b>Timing</b>Every keyframe sits on an eighth-note grid. Exported times are in milliseconds from the start of the audio file, so the robots and the speaker share one clock.</div>
+      <div class="note"><b>Before real robots</b>Hops are only 2 cm in the export. Replace them with a heel-rise if the robot can't jump. Test the spins and knee lifts on one robot first.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const D2R=Math.PI/180;
+const $=s=>document.querySelector(s);
+
+/* ---------- pose model ---------- */
+// ls/rs = screen-left / screen-right shoulder (0 = arm down, 90 = out to side, 180 = up)
+// le/re = elbow bend (+ = forearm swings up/outward, - = inward across body)
+// lh/rh hip spread, lk/rk knee bend, lean/head roll (deg), y hop, x shift, spin (deg), eye glow
+const N={ls:8,le:0,rs:8,re:0,lh:4,lk:0,rh:4,rk:0,lean:0,head:0,y:0,x:0,spin:0,eye:1};
+const KEYS=Object.keys(N);
+
+const MOVES={
+  idleBreath:{label:'Idle breathe',len:8,ease:'smooth',keys:[[0,{lk:6,rk:6,head:-5,eye:.75}],[4,{lk:0,rk:0,head:5,eye:.95}]]},
+  bootUp:{label:'Boot-up',len:8,ease:'snap',keys:[[0,{lk:38,rk:38,ls:2,rs:2,le:-10,re:-10,head:-22,eye:.08}],[2,{lk:38,rk:38,ls:2,rs:2,head:18,eye:.4}],[3,{lk:20,rk:20,eye:.6}],[4,{eye:1}],[5,{ls:90,le:90,rs:90,re:90}],[6,{ls:90,le:-90,rs:90,re:-90}],[7,{}]]},
+  hitPose:{label:'Pop hits',len:4,ease:'snap',keys:[[0,{rs:140,ls:10,lk:10,head:10}],[1,{ls:140,rs:10,rk:10,head:-10}],[2,{ls:90,le:90,rs:90,re:90,lk:14,rk:14}],[3,{ls:35,le:-115,rs:35,re:-115,lk:4,rk:4}]]},
+  boxArms:{label:'Box tutting',len:4,ease:'snap',keys:[[0,{ls:90,le:90,rs:90,re:90}],[1,{ls:90,le:-90,rs:90,re:90}],[2,{ls:90,le:90,rs:90,re:-90}],[3,{ls:45,le:-130,rs:45,re:-130}]]},
+  headIso:{label:'Head isolations',len:4,ease:'snap',keys:[[0,{head:-18,ls:42,le:-105,rs:42,re:-105}],[1,{head:18,ls:42,le:-105,rs:42,re:-105}],[2,{head:-18,lean:-4,ls:42,le:-105,rs:42,re:-105}],[3,{head:0,lean:4,ls:42,le:-105,rs:42,re:-105}]]},
+  robotArms:{label:'Robot arms',len:4,ease:'snap',keys:[[0,{ls:90,le:-90,rs:20,re:30}],[1,{rs:90,re:-90,ls:20,le:30}],[2,{ls:90,le:90,rs:90,re:-90,head:12}],[3,{ls:90,le:-90,rs:90,re:90,head:-12}]]},
+  freeze:{label:'Freeze pose',len:4,ease:'snap',keys:[[0,{ls:140,le:-30,rs:45,re:95,lean:-7,head:12,lh:18}],[3.5,{ls:140,le:-30,rs:45,re:95,lean:-7,head:12,lh:18}]]},
+  wave:{label:'Arm wave',len:4,ease:'smooth',keys:[[0,{ls:80,le:35,rs:100,re:-35,lean:-4}],[1,{ls:100,le:-35,rs:80,re:35,lean:4}],[2,{ls:80,le:35,rs:100,re:-35,lean:-4}],[3,{ls:100,le:-35,rs:80,re:35,lean:4}]]},
+  bigWave:{label:'Overhead wave',len:4,ease:'smooth',keys:[[0,{ls:160,le:-25,rs:160,re:25,lean:-9,lk:8}],[2,{ls:160,le:25,rs:160,re:-25,lean:9,rk:8}]]},
+  telepathy:{label:'Temple → point',len:4,ease:'snap',keys:[[0,{rs:72,re:128,head:-10,ls:12}],[1,{rs:72,re:128,head:-10,ls:12,lk:8,rk:8}],[2,{rs:98,re:0,ls:12,head:14,lean:5}],[3,{rs:98,re:0,ls:40,le:-100,head:14,lean:5}]]},
+  reach:{label:'Reach',len:4,ease:'smooth',keys:[[0,{ls:85,le:10,rs:18,lean:-8,x:-.015,rk:10}],[2,{ls:118,le:0,rs:24,re:30,lean:-13,x:-.03,rh:16}]]},
+  sway:{label:'Half-time sway',len:8,ease:'smooth',keys:[[0,{lean:-8,x:-.03,lk:12,ls:22,rs:12,le:20}],[4,{lean:8,x:.03,rk:12,rs:22,ls:12,re:20}]]},
+  heart:{label:'Heart overhead',len:4,ease:'smooth',keys:[[0,{ls:148,le:68,rs:148,re:68,lk:6,rk:6}],[2,{ls:148,le:68,rs:148,re:68,lean:4}]]},
+  heartbeat:{label:'Heartbeat (chest)',len:2,ease:'snap',keys:[[0,{ls:26,le:-136,rs:26,re:-136,lk:10,rk:10}],[.4,{ls:22,le:-132,rs:22,re:-132,lk:2,rk:2}],[.7,{ls:26,le:-136,rs:26,re:-136,lk:7,rk:7}],[1.2,{ls:22,le:-132,rs:22,re:-132}]]},
+  pump:{label:'Fist pump',len:2,ease:'snap',keys:[[0,{rs:165,re:0,ls:32,le:-70,lk:16,rk:16}],[1,{rs:115,re:65,ls:32,le:-70,lk:2,rk:2}]]},
+  jumpClap:{label:'Hop + clap',len:2,ease:'smooth',keys:[[0,{lk:26,rk:26,ls:22,rs:22,le:20,re:20}],[.55,{y:.06,ls:172,le:18,rs:172,re:18}],[1.1,{lk:26,rk:26,ls:30,rs:30}],[1.5,{lk:8,rk:8,ls:20,rs:20}]]},
+  stepTouch:{label:'Step-touch',len:4,ease:'smooth',keys:[[0,{x:-.04,rh:16,lk:12,ls:34,le:60,rs:10}],[1,{x:-.04,lk:4,ls:20,le:20}],[2,{x:.04,lh:16,rk:12,rs:34,re:60,ls:10}],[3,{x:.04,rk:4,rs:20,re:20}]]},
+  spin:{label:'Spin',len:4,ease:'smooth',keys:[[0,{spin:0,ls:70,rs:70,lk:10,rk:10}],[1,{spin:120,ls:80,rs:80}],[2,{spin:240,ls:80,rs:80}],[3,{spin:360,ls:60,rs:60,lk:10,rk:10}]]},
+  legLift:{label:'Knee lifts',len:4,ease:'snap',keys:[[0,{lk:75,lh:18,ls:60,le:40,rs:125,lean:5}],[1,{lk:6,rk:6}],[2,{rk:75,rh:18,rs:60,re:40,ls:125,lean:-5}],[3,{lk:6,rk:6}]]},
+  bounce:{label:'Groove bounce',len:2,ease:'smooth',keys:[[0,{lk:20,rk:20,ls:16,rs:16,le:25,re:25,head:-4}],[1,{lk:2,rk:2,ls:12,rs:12,le:40,re:40,head:4}]]},
+  powerDown:{label:'Power down',len:8,ease:'smooth',keys:[[0,{ls:148,le:68,rs:148,re:68}],[4,{ls:148,le:68,rs:148,re:68}],[6,{lk:34,rk:34,ls:4,rs:4,le:-15,re:-15,head:-20,eye:.12}],[7.99,{lk:34,rk:34,ls:4,rs:4,le:-15,re:-15,head:-20,eye:.12}]]},
+  finalHeart:{label:'Final heart',len:8,ease:'smooth',keys:[[0,{ls:26,le:-136,rs:26,re:-136}],[3,{ls:148,le:68,rs:148,re:68}],[7.99,{ls:148,le:68,rs:148,re:68,lean:3}]]},
+  hairFlip:{label:'Hair flip',len:2,ease:'snap',keys:[[0,{rs:150,re:70,head:-14,lean:-6,ls:30,le:-100}],[.5,{rs:125,re:-15,head:18,lean:9,ls:30,le:-100,lh:10}],[1,{rs:40,re:-105,ls:40,le:-105,head:8,lean:4,lh:12}]]},
+  hipSway:{label:'Hip sway',len:2,ease:'smooth',keys:[[0,{x:-.022,lean:8,lk:16,rh:12,ls:42,le:-105,rs:42,re:-105,head:-7}],[1,{x:.022,lean:-8,rk:16,lh:12,ls:42,le:-105,rs:42,re:-105,head:7}]]},
+  voguHands:{label:'Vogue hands',len:4,ease:'snap',keys:[[0,{ls:150,le:100,rs:40,re:-120,head:-8}],[1,{rs:150,re:100,ls:40,le:-120,head:8}],[2,{ls:120,le:140,rs:120,re:140,head:12,lk:10}],[3,{ls:172,le:0,rs:30,re:-60,lean:-7,head:-10,rh:14}]]},
+  catwalk:{label:'Runway strut',len:2,ease:'smooth',keys:[[0,{lk:32,lh:-6,rs:26,ls:6,lean:6,x:-.018,head:-5}],[1,{rk:32,rh:-6,ls:26,rs:6,lean:-6,x:.018,head:5}]]},
+  dip:{label:'Dramatic dip',len:8,ease:'smooth',keys:[[0,{ls:165,le:10,rs:165,re:-10}],[2,{lk:55,rk:45,lh:20,rh:16,lean:-14,ls:170,rs:110,re:30,head:-12}],[3,{lk:95,rk:80,lh:30,rh:30,lean:-28,ls:175,le:-10,rs:95,re:40,head:-26,eye:.6}],[6,{lk:95,rk:80,lh:30,rh:30,lean:-28,ls:175,le:-10,rs:95,re:40,head:-26,eye:.6}],[7.5,{ls:30,le:-120,rs:30,re:-120,lk:8,rk:8}]]},
+  blowKiss:{label:'Blown kiss',len:4,ease:'smooth',keys:[[0,{rs:58,re:125,head:-8,ls:14}],[1,{rs:58,re:125,head:-10,ls:14,lk:6}],[1.6,{rs:110,re:5,head:12,lean:5,ls:20,rh:12}],[3,{rs:100,re:15,head:10,lean:4,ls:20}]]},
+  swoon:{label:'Swoon',len:4,ease:'smooth',keys:[[0,{rs:120,re:118,lean:-10,head:-16,ls:60,le:25,lk:10}],[2,{rs:126,re:112,lean:-16,head:-24,ls:78,le:35,lk:20,rh:10,eye:.7}]]},
+  longing:{label:'Longing reach',len:8,ease:'smooth',keys:[[0,{ls:100,le:-15,rs:30,re:-110,lean:-9,x:-.02}],[4,{ls:128,le:10,rs:26,re:-118,lean:-15,x:-.035,rh:20,head:-10}]]},
+  twirl:{label:'Ballerina twirl',len:4,ease:'smooth',keys:[[0,{spin:0,ls:170,le:15,rs:45,re:-110,rk:40,rh:8}],[1,{spin:120,ls:172,le:15,rs:45,re:-110,rk:45}],[2,{spin:240,ls:172,le:15,rs:45,re:-110,rk:45}],[3,{spin:360,ls:150,le:40,rs:150,re:40,lean:4}]]},
+  shimmy:{label:'Shoulder shimmy',len:1,ease:'smooth',keys:[[0,{lean:-4,ls:34,rs:22,le:-45,re:-35,lk:10,rk:10}],[.5,{lean:4,ls:22,rs:34,le:-35,re:-45,lk:10,rk:10}]]},
+};
+for(const k in MOVES){MOVES[k].keys=MOVES[k].keys.map(([b,p])=>({b,p:Object.assign({},N,p)}));}
+
+const FORMS={
+  line:{label:'Line',x:[-.64,-.32,0,.32,.64],d:[.5,.5,.5,.5,.5]},
+  v:{label:'V (lead front)',x:[-.62,-.32,0,.32,.62],d:[.12,.5,.92,.5,.12]},
+  arrow:{label:'Arrow (lead back)',x:[-.62,-.32,0,.32,.62],d:[.9,.5,.08,.5,.9]},
+  pairs:{label:'Two pairs + lead',x:[-.62,-.4,0,.4,.62],d:[.62,.62,.12,.62,.62]},
+  cluster:{label:'Cluster',x:[-.3,-.15,0,.15,.3],d:[.22,.85,.45,.85,.22]},
+  diag:{label:'Diagonal',x:[-.6,-.3,0,.3,.6],d:[0,.25,.5,.75,1]},
+  wide:{label:'Wide zig-zag',x:[-.8,-.4,0,.4,.8],d:[.35,.8,.35,.8,.35]},
+  heart:{label:'Heart shape',x:[-.5,-.25,0,.25,.5],d:[.32,.05,.95,.05,.32]},
+};
+const SEC={intro:{n:'Intro',c:'#8f7bff',e:.3},verse:{n:'Verse',c:'#7fa6ff',e:.6},chorus:{n:'Chorus',c:'#ff7fb0',e:1},break:{n:'Breakdown',c:'#ffb877',e:.45},outro:{n:'Outro',c:'#c39bff',e:.4}};
+const ROBOTS=[
+  {body:'#f6bdd3',limb:'#c98aa6',dark:'#6e4560',c:'#f6bdd3'},
+  {body:'#bac7ff',limb:'#8695d6',dark:'#424c82',c:'#bac7ff'},
+  {body:'#ece7f5',limb:'#b4aac8',dark:'#5b5070',c:'#ece7f5'},
+  {body:'#a9e4d8',limb:'#73b2a5',dark:'#355c55',c:'#a9e4d8'},
+  {body:'#ffd4ab',limb:'#d19f72',dark:'#755234',c:'#ffd4ab'},
+];
+const ORDER={lr:'left → right',rl:'right → left',center:'centre outward',out:'outside inward'};
+const MIRROR={none:'All face the same way',alt:'Every other robot mirrored',left:'Left side mirrored (toward centre)',right:'Right side mirrored (symmetric)'};
+
+const DANCES=[
+ {name:'Signal Lock',style:'Popping & tutting',level:'Medium',desc:'Sharp robotic hits that land on every beat. The robots stay in place, and the centre robot takes a solo in the breakdown.',
+  sec:{
+   intro:{form:'line',canon:1,order:'lr',mirror:'none',moves:[['bootUp',2,'start'],['idleBreath',2]]},
+   verse:{form:'line',canon:0,mirror:'right',moves:[['hitPose',2],['boxArms',2],['headIso',1],['robotArms',1],['hitPose',1],['freeze',1]]},
+   chorus:{form:['v','arrow','v'],canon:0,mirror:'right',moves:[['pump',2],['boxArms',1],['stepTouch',1],['legLift',2],['hitPose',2]]},
+   break:{form:'cluster',canon:0,mirror:'alt',moves:[['freeze',4]],solo:[['robotArms',1],['hitPose',1],['boxArms',1],['spin',1]]},
+   outro:{form:'line',canon:.5,order:'lr',mirror:'none',moves:[['robotArms',2],['powerDown',2,'end']]},
+  }},
+ {name:'Telepathy Wave',style:'Fluid canon ripples',level:'Medium',desc:'Each move travels down the line half a beat apart, so the formation ripples like a signal passing from robot to robot.',
+  sec:{
+   intro:{form:'arrow',canon:.5,order:'center',mirror:'right',moves:[['idleBreath',2],['telepathy',2]]},
+   verse:{form:'line',canon:.5,order:'lr',mirror:'left',moves:[['wave',2],['telepathy',2],['sway',2],['reach',2]]},
+   chorus:{form:'v',canon:.25,order:'center',mirror:'right',moves:[['bigWave',2],['stepTouch',2],['heart',1],['pump',1],['spin',1],['heartbeat',1]]},
+   break:{form:'diag',canon:1,order:'lr',mirror:'none',moves:[['telepathy',2],['reach',2]]},
+   outro:{form:'line',canon:.5,order:'center',mirror:'right',moves:[['bigWave',2],['finalHeart',2,'end']]},
+  }},
+ {name:'Heartbeat Half-Time',style:'Slow sway at 65 BPM feel',level:'Easy',desc:'Rides the half-time pulse with sways, chest heartbeats and overhead hearts. It has the lowest servo load and is the best first test on real robots.',
+  sec:{
+   intro:{form:'line',canon:0,mirror:'right',moves:[['heartbeat',4]]},
+   verse:{form:'pairs',canon:0,mirror:'alt',moves:[['sway',4],['reach',2],['heartbeat',2]]},
+   chorus:{form:'wide',canon:0,mirror:'right',moves:[['sway',2],['heart',2],['bigWave',2],['heartbeat',2]]},
+   break:{form:'cluster',canon:.25,order:'center',mirror:'right',moves:[['heartbeat',4]]},
+   outro:{form:'line',canon:0,mirror:'right',moves:[['sway',2],['finalHeart',2,'end']]},
+  }},
+ {name:'Circuit Bounce',style:'High-energy club',level:'Hard',desc:'Bounces, hops, fist pumps and spins. The formation changes on every chorus and the centre robot solos in the breakdown.',
+  sec:{
+   intro:{form:'diag',canon:0,mirror:'right',moves:[['bounce',2],['hitPose',2]]},
+   verse:{form:'line',canon:0,mirror:'alt',moves:[['bounce',1],['stepTouch',1],['pump',1],['legLift',1]]},
+   chorus:{form:['v','arrow','wide'],canon:0,mirror:'right',moves:[['jumpClap',2],['pump',2],['spin',1],['legLift',1],['boxArms',2]]},
+   break:{form:'cluster',canon:0,mirror:'alt',moves:[['bounce',2],['freeze',2]],solo:[['spin',1],['pump',1],['jumpClap',2]]},
+   outro:{form:'line',canon:.25,order:'out',mirror:'right',moves:[['pump',2],['freeze',2,'end']]},
+  }},
+ {name:'Mirror Mind',style:'Call & response',level:'Medium',desc:'Robots work in mirrored pairs. The outer robots move first and the inner ones answer one beat later, as if reading each other\'s minds.',
+  sec:{
+   intro:{form:'pairs',canon:1,order:'out',mirror:'alt',moves:[['telepathy',4]]},
+   verse:{form:'pairs',canon:1,order:'out',mirror:'alt',moves:[['reach',2],['robotArms',2],['telepathy',2],['wave',2]]},
+   chorus:{form:'v',canon:.5,order:'lr',mirror:'right',moves:[['heart',1],['bigWave',1],['stepTouch',2],['pump',2],['spin',2]]},
+   break:{form:'line',canon:1,order:'lr',mirror:'alt',moves:[['headIso',2],['boxArms',2]]},
+   outro:{form:'pairs',canon:0,mirror:'left',moves:[['reach',2],['finalHeart',2,'end']]},
+  }},
+ {name:'Runway Heartbreak',style:'Vogue femme & ballroom drama',level:'Hard',lights:'pride',desc:'Hair flips, hip sways, vogue hands, blown kisses and slow-motion swoons under rainbow lights and floating hearts. The centre robot dips to the floor in the breakdown, and all five finish in a heart formation holding a heart overhead.',
+  sec:{
+   intro:{form:'heart',canon:.5,order:'center',mirror:'right',moves:[['swoon',2],['longing',2]]},
+   verse:{form:['diag','line'],canon:.25,order:'lr',mirror:'alt',moves:[['hipSway',1],['hairFlip',1],['voguHands',2],['catwalk',1],['blowKiss',1],['shimmy',1],['hairFlip',1]]},
+   chorus:{form:['heart','v','heart'],canon:.25,order:'center',mirror:'right',moves:[['voguHands',1],['twirl',1],['heart',1],['shimmy',1],['hairFlip',1],['blowKiss',1],['dip',2]]},
+   break:{form:'pairs',canon:.5,order:'out',mirror:'alt',moves:[['longing',2],['swoon',2]],solo:[['twirl',1],['voguHands',1],['dip',2]]},
+   outro:{form:'heart',canon:.5,order:'center',mirror:'right',moves:[['blowKiss',2],['finalHeart',2,'end']]},
+  }},
+];
+
+/* ---------- song state ---------- */
+// Measured from the track: 130.00 BPM, bar 1 at 0.015 s, 96 bars. Sections from loudness, bass and vocal-band energy per 8-bar phrase.
+const SONG_STRUCT=[['intro',8],['verse',16],['chorus',16],['verse',8],['chorus',8],['break',8],['verse',8],['chorus',16],['outro',8]];
+const SONG_ENERGY=[.43,.75,.60,.75,.59,.75,.56,.27,.76,.83,.81,.86,.72,.86,.80,.82,.77,.92,.74,.87,.79,.84,.40,.34,.73,.87,.77,.83,.76,.86,.70,.87,.78,.89,.77,.84,.82,.88,.73,.64,.80,.87,.79,.90,.77,.85,.73,.54,.77,.88,.68,.87,.79,.79,.81,1,.43,.33,.31,.25,.36,.36,.32,.60,.85,.80,.87,.78,.84,.75,.41,.35,.78,.87,.71,.89,.77,.86,.81,.88,.73,.88,.83,.84,.74,.81,.78,.97,.58,.75,.58,.76,.59,.76,.56,.11];
+const SONG_OFFSET=.0152;
+const DEFAULT_STRUCT=SONG_STRUCT;
+const S={bpm:130,offset:SONG_OFFSET,sections:[],totalBars:0,energy:SONG_ENERGY,mode:'guide',buffer:null,songBuf:null,frames:null,playing:false,pos:0,t0:0,dance:3,robot:2,fresh:true,loading:true,pendingPlay:false};
+const beatSec=()=>60/S.bpm, barSec=()=>240/S.bpm;
+const duration=()=>S.mode==='track'&&S.buffer?S.buffer.duration:S.offset+S.totalBars*barSec();
+
+function setSections(list){
+  const occ={}; let b=0; S.sections=list.map(([t,n])=>{const s={type:t,start:b,bars:n,occ:(occ[t]=(occ[t]??-1)+1)}; b+=n; return s;});
+  S.totalBars=b; buildPlan(); renderSheet();
+}
+
+/* ---------- choreography plan ---------- */
+let PLAN={main:[],solo:[]};
+function fill(out,items,sec,spec){
+  const startB=sec.start*4,endB=(sec.start+sec.bars)*4;
+  const starts=items.filter(i=>i[2]==='start'),ends=items.filter(i=>i[2]==='end'),mid=items.filter(i=>!i[2]);
+  let b=startB; const first=out.length;
+  for(const it of starts){const len=Math.min(it[1]*4,endB-b); if(len<=0)break; out.push({m:MOVES[it[0]],s:b,len,hold:true,spec}); b+=len;}
+  const endLen=ends.reduce((a,i)=>a+i[1]*4,0), midEnd=Math.max(b,endB-endLen);
+  let k=0;
+  while(mid.length&&b<midEnd){const it=mid[k++%mid.length]; const len=Math.min(it[1]*4,midEnd-b); out.push({m:MOVES[it[0]],s:b,len,spec}); b+=len;}
+  for(const it of ends){const len=Math.min(it[1]*4,endB-b); if(len<=0)break; out.push({m:MOVES[it[0]],s:b,len,hold:true,spec}); b+=len;}
+  if(b<endB&&out.length>first) out[out.length-1].len+=endB-b;
+}
+function buildPlan(){
+  const d=DANCES[S.dance]; const main=[],solo=[];
+  for(const sec of S.sections){const spec=d.sec[sec.type]; fill(main,spec.moves,sec,spec); fill(solo,spec.solo||spec.moves,sec,spec);}
+  PLAN={main,solo};
+}
+function ease(p,t){p=Math.min(1,Math.max(0,p)); if(t==='snap'){const q=Math.min(1,p*3.2); return 1-Math.pow(1-q,3);} return .5-.5*Math.cos(Math.PI*p);}
+function lerpPose(a,b,t){const o={}; for(const k of KEYS){const av=a[k]; let bv=b[k]; if(k==='spin'){while(bv-av>180)bv-=360; while(av-bv>180)bv+=360;} o[k]=av+(bv-av)*t;} return o;}
+function evalMove(m,local,hold){
+  const len=m.len, b=hold?Math.min(Math.max(local,0),len-1e-4):((local%len)+len)%len;
+  const ks=m.keys; let i=ks.length-1; while(i>0&&ks[i].b>b)i--;
+  const k=ks[i], nx=ks[i+1];
+  if(!nx&&hold) return Object.assign({},k.p);
+  const n2=nx||{b:len,p:ks[0].p};
+  return lerpPose(k.p,n2.p,ease((b-k.b)/(n2.b-k.b),m.ease));
+}
+function mirrorPose(p){return Object.assign({},p,{ls:p.rs,rs:p.ls,le:p.re,re:p.le,lh:p.rh,rh:p.lh,lk:p.rk,rk:p.lk,lean:-p.lean,head:-p.head,x:-p.x,spin:-p.spin});}
+function mirrored(mode,ri){return mode==='alt'?ri%2===1:mode==='left'?ri<2:mode==='right'?ri>2:false;}
+function orderIdx(o,ri){return o==='rl'?4-ri:o==='center'?Math.abs(ri-2):o==='out'?2-Math.abs(ri-2):ri;}
+function secIdxAt(beat){const bar=Math.floor(beat/4); let i=0; for(let j=0;j<S.sections.length;j++){if(bar>=S.sections[j].start)i=j; else break;} return i;}
+function segAt(list,b){let lo=0,hi=list.length-1; while(lo<hi){const m=(lo+hi+1)>>1; if(list[m].s<=b)lo=m; else hi=m-1;} return lo;}
+function idlePose(t){const p=Object.assign({},N); const br=Math.sin(t*1.6)*.5+.5; p.lk=p.rk=4*br; p.head=(br-.5)*4; p.eye=.3; return p;}
+function delayFor(ri,beat){
+  const d=DANCES[S.dance], i=secIdxAt(beat), sec=S.sections[i], spec=d.sec[sec.type];
+  const cur=(spec.canon||0)*orderIdx(spec.order||'lr',ri);
+  if(i===0) return cur;
+  const ps=d.sec[S.sections[i-1].type], prev=(ps.canon||0)*orderIdx(ps.order||'lr',ri);
+  return prev+(cur-prev)*ease((beat-sec.start*4)/2,'smooth');
+}
+function segPose(seg,b){let p=evalMove(seg.m,b-seg.s,seg.hold); if(mirrored(seg.spec.mirror,ri_)) p=mirrorPose(p); return p;}
+let ri_=0;
+function poseFor(ri,sb){
+  const total=S.totalBars*4;
+  if(sb<0||!S.sections.length) return idlePose(sb);
+  if(sb>=total) sb=total-1e-3;
+  const b=sb-delayFor(ri,sb);
+  if(b<0) return idlePose(b);
+  const i=secIdxAt(b), spec=DANCES[S.dance].sec[S.sections[i].type];
+  const list=(spec.solo&&ri===2)?PLAN.solo:PLAN.main;
+  const idx=segAt(list,b), seg=list[idx]; ri_=ri;
+  let pose=segPose(seg,b);
+  const local=b-seg.s, BL=.3;
+  if(local<BL&&idx>0){const pv=list[idx-1]; pose=lerpPose(segPose(pv,pv.s+pv.len-1e-3),pose,ease(local/BL,'smooth'));}
+  return pose;
+}
+function formName(sec){const f=DANCES[S.dance].sec[sec.type].form; return Array.isArray(f)?f[sec.occ%f.length]:f;}
+function formPos(ri,sb){
+  if(!S.sections.length) return {x:FORMS.line.x[ri],d:.5};
+  const total=S.totalBars*4; const b=Math.min(Math.max(sb,0),total-1e-3);
+  const i=secIdxAt(b), sec=S.sections[i], f=FORMS[formName(sec)], cur={x:f.x[ri],d:f.d[ri]};
+  const into=b-sec.start*4;
+  if(i>0&&into<4){const pf=FORMS[formName(S.sections[i-1])]; const t=ease(into/4,'smooth'); return {x:pf.x[ri]+(cur.x-pf.x[ri])*t,d:pf.d[ri]+(cur.d-pf.d[ri])*t};}
+  return cur;
+}
+
+/* ---------- drawing ---------- */
+const cv=$('#stage'), cx=cv.getContext('2d'), tl=$('#tl'), tx=tl.getContext('2d');
+let W=0,H=0,TW_=0,dpr=1;
+function resize(){
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  W=cv.parentElement.clientWidth; H=Math.round(Math.max(260,Math.min(W*.56,620)));
+  cv.width=W*dpr; cv.height=H*dpr; cv.style.height=H+'px';
+  TW_=tl.clientWidth; tl.width=TW_*dpr; tl.height=64*dpr;
+}
+window.addEventListener('resize',resize);
+function hslA(h,a){return `hsla(${((h%360)+360)%360},92%,72%,${a})`;}
+function heartPath(c,x,y,s){c.beginPath(); c.moveTo(x,y+s*.35); c.bezierCurveTo(x-s*1.1,y-s*.3,x-s*.5,y-s*1.05,x,y-s*.45); c.bezierCurveTo(x+s*.5,y-s*1.05,x+s*1.1,y-s*.3,x,y+s*.35);}
+function drawHearts(c,sb){for(let i=0;i<22;i++){const ph=(sb*.06+i*.381)%1, x=((i*.618+Math.sin(sb*.3+i)*.03)%1)*W, y=H*(1.05-ph*1.1), s=(8+(i%4)*4)*(W/900+.4), a=Math.sin(ph*Math.PI)*.85; c.fillStyle=hslA(i*47+sb*20,a); heartPath(c,x,y,s); c.fill();}}
+function hexA(h,a){const n=parseInt(h.slice(1),16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`;}
+function rr(c,x,y,w,h,r){c.beginPath(); c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h);}
+function limb(c,pts,col,w){c.lineCap='round';c.lineJoin='round';c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.stroke();}
+function dot(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();}
+const TH=.95,SH=.95,HIPW=.24,TORSO=1.25,TWD=1.1,SHX=.66,UA=.8,FA=.72;
+
+function drawRobot(c,p,X,FY,u,R,flash,ri,sel){
+  c.save(); c.translate(X,FY);
+  if(sel){c.strokeStyle=hexA('#ff86b4',.85);c.lineWidth=2;c.beginPath();c.ellipse(0,0,u*1.9,u*.42,0,0,Math.PI*2);c.stroke();}
+  c.fillStyle='rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(0,0,u*1.45*(1-p.y*2.5),u*.3,0,0,Math.PI*2); c.fill();
+  c.fillStyle=hexA('#ffffff',.35); c.font=`600 ${Math.max(9,u*.55)}px ${getComputedStyle(document.body).getPropertyValue('--mono')}`; c.textAlign='center'; c.fillText('R'+(ri+1),0,u*1.05);
+  let sx=Math.cos(p.spin*D2R); const back=sx<0; if(Math.abs(sx)<.14) sx=.14*(back?-1:1);
+  c.scale(sx*u,u);
+  const legs=[[-1,p.lh,p.lk],[1,p.rh,p.rk]].map(([s,h,k])=>{const a1=(h+k*.55)*D2R,a2=(h-k*.45)*D2R; return {s,a1,a2,ext:TH*Math.cos(a1)+SH*Math.cos(a2)};});
+  const hipY=-Math.max(legs[0].ext,legs[1].ext)-p.y*4;
+  for(const L of legs){
+    const hx=L.s*HIPW, kx=hx+L.s*Math.sin(L.a1)*TH, ky=hipY+Math.cos(L.a1)*TH, fx=kx+L.s*Math.sin(L.a2)*SH, fy=ky+Math.cos(L.a2)*SH;
+    limb(c,[[hx,hipY],[kx,ky],[fx,fy]],R.limb,.27); dot(c,kx,ky,.15,R.dark);
+    c.fillStyle=R.dark; rr(c,fx-.3+L.s*.05,fy-.15,.6,.2,.08); c.fill();
+  }
+  c.save(); c.translate(0,hipY); c.rotate(p.lean*D2R);
+  c.fillStyle=R.limb; rr(c,-.44,-.2,.88,.34,.12); c.fill();
+  c.fillStyle=R.dark; rr(c,-.2,-.4,.4,.26,.06); c.fill();
+  const TT=-.32-TORSO;
+  c.fillStyle=R.body; rr(c,-TWD/2,TT,TWD,TORSO,.26); c.fill(); c.strokeStyle=R.dark; c.lineWidth=.05; c.stroke();
+  const glow=Math.max(0,Math.min(1,p.eye))*(.55+.45*flash);
+  if(!back){
+    c.fillStyle='#24182f'; rr(c,-.3,TT+.34,.6,.5,.13); c.fill();
+    c.save(); c.translate(0,TT+.6); c.shadowColor='#ff5d9e'; c.shadowBlur=14*glow*dpr; c.fillStyle=hexA('#ff6aa6',.25+.75*glow);
+    c.beginPath(); c.moveTo(0,.12); c.bezierCurveTo(-.24,-.02,-.16,-.2,0,-.08); c.bezierCurveTo(.16,-.2,.24,-.02,0,.12); c.fill(); c.restore();
+  } else {
+    c.strokeStyle=R.dark; c.lineWidth=.05; for(let i=0;i<3;i++){c.beginPath();c.moveTo(-.25,TT+.4+i*.18);c.lineTo(.25,TT+.4+i*.18);c.stroke();}
+  }
+  const shY=TT+.2;
+  for(const s of [-1,1]){
+    const th=(s<0?p.ls:p.rs)*D2R, e=(s<0?p.le:p.re)*D2R, sx0=s*SHX;
+    const ex=sx0+s*Math.sin(th)*UA, ey=shY+Math.cos(th)*UA, hx=ex+s*Math.sin(th+e)*FA, hy=ey+Math.cos(th+e)*FA;
+    limb(c,[[sx0,shY],[ex,ey],[hx,hy]],R.limb,.24);
+    dot(c,sx0,shY,.18,R.dark); dot(c,ex,ey,.13,R.dark); dot(c,hx,hy,.14,R.dark);
+  }
+  c.save(); c.translate(0,TT-.02); c.rotate(p.head*D2R);
+  c.fillStyle=R.dark; rr(c,-.1,-.2,.2,.22,.04); c.fill();
+  limb(c,[[0,-.78],[0,-1]],R.dark,.05);
+  c.save(); c.shadowColor='#ff86b4'; c.shadowBlur=10*glow*dpr; dot(c,0,-1.03,.075,hexA('#ff9cc4',.3+.7*glow)); c.restore();
+  c.fillStyle=R.body; rr(c,-.47,-.8,.94,.64,.2); c.fill(); c.strokeStyle=R.dark; c.lineWidth=.05; c.stroke();
+  if(!back){
+    c.fillStyle='#1a1026'; rr(c,-.36,-.67,.72,.3,.14); c.fill();
+    c.save(); c.shadowColor='#ffb3d1'; c.shadowBlur=12*glow*dpr; c.fillStyle=hexA('#ffc1da',.2+.8*glow);
+    rr(c,-.25,-.555,.16,.08,.04); c.fill(); rr(c,.09,-.555,.16,.08,.04); c.fill(); c.restore();
+  }
+  c.restore(); c.restore(); c.restore();
+}
+
+function drawStage(sb){
+  const c=cx; c.setTransform(dpr,0,0,dpr,0,0);
+  const total=S.totalBars*4;
+  const si=sb<0?0:secIdxAt(Math.min(sb,total-1e-3)), sec=S.sections[si]||{type:'intro'}, info=SEC[sec.type];
+  const live=sb>=0&&sb<total;
+  const flash=live?Math.exp(-(sb-Math.floor(sb))*4.5):0;
+  const inten=live?info.e:.15;
+  const pride=DANCES[S.dance].lights==='pride', tsb=live?sb:0;
+  let g=c.createLinearGradient(0,0,0,H); g.addColorStop(0,'#1f1131'); g.addColorStop(.6,'#120a1e'); g.addColorStop(1,'#09050f');
+  c.fillStyle=g; c.fillRect(0,0,W,H);
+  const hz=H*.58;
+  // LED wall
+  const cols=Math.max(14,Math.round(W/34)), rows=6, gx=W/cols, gy=hz*.8/rows;
+  for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){
+    const v=.5+.5*Math.sin(k*.55-(live?sb:0)*Math.PI/2+r*.4);
+    const la=.04+.22*v*v*inten+.12*flash*inten*(r%2);
+    c.fillStyle=pride?hslA(k*360/cols+r*18+tsb*24,la*1.35):hexA(info.c,la);
+    c.beginPath(); c.arc(gx*(k+.5),gy*(r+.7),Math.min(gx,gy)*.13,0,Math.PI*2); c.fill();
+  }
+  // spotlights
+  for(let i=0;i<3;i++){
+    const x0=W*(.2+.3*i), sway=live?Math.sin(sb*Math.PI/8+i*2)*W*.08:0, x1=x0+sway;
+    const lg=c.createLinearGradient(0,0,0,H*.95); const sh=i*120+tsb*30; lg.addColorStop(0,pride?hslA(sh,.22+.2*flash*inten):hexA(i===1?'#ffffff':info.c,.18+.18*flash*inten)); lg.addColorStop(1,pride?hslA(sh,0):hexA(info.c,0));
+    c.fillStyle=lg; c.beginPath(); c.moveTo(x0-8,0); c.lineTo(x0+8,0); c.lineTo(x1+W*.13,H*.95); c.lineTo(x1-W*.13,H*.95); c.closePath(); c.fill();
+  }
+  // floor
+  g=c.createLinearGradient(0,hz,0,H); g.addColorStop(0,'#1b1029'); g.addColorStop(1,'#2a1637'); c.fillStyle=g; c.fillRect(0,hz,W,H-hz);
+  c.strokeStyle=pride?hslA(tsb*30,.16+.12*flash*inten):hexA(info.c,.14+.1*flash*inten); c.lineWidth=1;
+  for(let i=-10;i<=10;i++){c.beginPath(); c.moveTo(W/2+i*W*.03,hz); c.lineTo(W/2+i*W*.16,H); c.stroke();}
+  for(let j=1;j<6;j++){const y=hz+(H-hz)*Math.pow(j/6,1.7); c.beginPath(); c.moveTo(0,y); c.lineTo(W,y); c.stroke();}
+  c.fillStyle=pride?hslA(tsb*30+180,.4+.4*flash*inten):hexA(info.c,.35+.4*flash*inten); c.fillRect(0,hz-1,W,2);
+  if(pride&&live&&sec.type!=='verse') drawHearts(c,sb);
+  // robots
+  const u0=Math.min(H*.062,W*.036), list=[];
+  for(let ri=0;ri<5;ri++){
+    const p=poseFor(ri,sb), f=formPos(ri,sb), f2=formPos(ri,sb-.25);
+    const mv=Math.min(1,Math.hypot(f.x-f2.x,f.d-f2.d)*120);
+    if(mv>.05){const ph=Math.sin(sb*Math.PI); p.lk+=26*Math.max(0,ph)*mv; p.rk+=26*Math.max(0,-ph)*mv;}
+    list.push({ri,p,f});
+  }
+  list.sort((a,b)=>a.f.d-b.f.d);
+  for(const o of list){
+    const d=o.f.d, sc=.74+d*.32, FY=hz+H*.07+d*(H*.95-hz-H*.07), X=W/2+(o.f.x+o.p.x)*W*.4*(.9+.1*d);
+    drawRobot(c,o.p,X,FY,u0*sc,ROBOTS[o.ri],flash,o.ri,o.ri===S.robot);
+  }
+}
+
+function drawTimeline(pos){
+  const c=tx; c.setTransform(dpr,0,0,dpr,0,0); const w=TW_,h=64, dur=duration()||1;
+  c.clearRect(0,0,w,h); c.fillStyle='#1d1330'; c.fillRect(0,0,w,h);
+  const bs=barSec();
+  for(const s of S.sections){
+    const x=(S.offset+s.start*bs)/dur*w, x2=(S.offset+(s.start+s.bars)*bs)/dur*w, col=SEC[s.type].c;
+    c.fillStyle=hexA(col,.2); c.fillRect(x,0,x2-x,h); c.fillStyle=col; c.fillRect(x,0,2,h);
+    if(x2-x>44){c.fillStyle=hexA('#f5eff9',.85); c.font=`600 11px ${getComputedStyle(document.body).getPropertyValue('--mono')}`; c.textAlign='left'; c.fillText(SEC[s.type].n.toUpperCase(),x+7,15);}
+  }
+  c.fillStyle=hexA('#ffffff',.08);
+  for(let b=0;b<=S.totalBars;b+=4){const x=(S.offset+b*bs)/dur*w; c.fillRect(x,h-8,1,8);}
+  if(S.energy){
+    c.strokeStyle=hexA('#f5eff9',.55); c.lineWidth=1.5; c.beginPath();
+    S.energy.forEach((e,i)=>{const x=(S.offset+(i+.5)*bs)/dur*w, y=h-8-e*(h-30); i?c.lineTo(x,y):c.moveTo(x,y);}); c.stroke();
+  }
+  const px=Math.min(w-1,pos/dur*w); c.fillStyle='#ff86b4'; c.fillRect(px-1,0,2,h);
+  c.beginPath(); c.moveTo(px-6,0); c.lineTo(px+6,0); c.lineTo(px,7); c.fill();
+}
+tl.addEventListener('click',e=>{const r=tl.getBoundingClientRect(); seek((e.clientX-r.left)/r.width*duration());});
+
+/* ---------- HUD + panels ---------- */
+const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');};
+const beatEls=[...document.querySelectorAll('.beats span')];
+const JOINTS=[['Head roll','head'],['Torso lean','lean'],['R shoulder','ls'],['R elbow','le'],['L shoulder','rs'],['L elbow','re'],['R hip','lh'],['R knee','lk'],['L hip','rh'],['L knee','rk'],['Turn','spin']];
+const servoEl=$('#servos'); const servoRows=JOINTS.map(([lb])=>{
+  const a=document.createElement('span');a.className='lb';a.textContent=lb;
+  const b=document.createElement('span');b.className='bar';const i=document.createElement('i');b.appendChild(i);
+  const v=document.createElement('span');v.className='v';servoEl.append(a,b,v);return {i,v};
+});
+let last={};
+function setText(el,key,txt){if(last[key]!==txt){el.textContent=txt;last[key]=txt;}}
+let frameN=0;
+function updateHUD(pos,sb){
+  const total=S.totalBars*4, live=sb>=0&&sb<total;
+  const si=sb<0?0:secIdxAt(Math.min(sb,total-1e-3)), sec=S.sections[si];
+  if(sec){const key=sec.type+si+(live?'l':sb<0?'c':'e'); if(last.sec!==key){last.sec=key; const el=$('#hudSec'); el.innerHTML=''; const d=document.createElement('span'); d.className='dot'; d.style.background=SEC[sec.type].c; el.append(d,SEC[sec.type].n+(live?'':sb<0?' · count-in':' · end'));}}
+  const bar=Math.floor(Math.max(0,Math.min(sb,total-1e-3))/4)+1, beat=live?Math.floor(sb%4)+1:0;
+  setText($('#hudBar'),'bar',live?`Bar ${bar} · ${beat}`:sb<0?'Pre-roll':`Bar ${S.totalBars} · end`);
+  setText($('#time'),'time',fmt(pos)+' / '+fmt(duration()));
+  beatEls.forEach((el,i)=>{const on=live&&i===beat-1; el.classList.toggle('on',on); el.classList.toggle('one',on&&i===0);});
+  if(frameN++%3===0){
+    const p=poseFor(S.robot,sb);
+    JOINTS.forEach(([,k],i)=>{let v=p[k]; if(k==='spin') v=((v%360)+360)%360; if(k==='spin'&&v>180) v-=360;
+      const r=servoRows[i], pct=Math.max(-1,Math.min(1,v/180))*50;
+      r.i.style.left=(pct<0?50+pct:50)+'%'; r.i.style.width=Math.abs(pct)+'%'; r.v.textContent=Math.round(v)+'°';});
+  }
+}
+
+const dancesEl=$('#dances');
+DANCES.forEach((d,i)=>{
+  const b=document.createElement('button'); b.className='dance'; b.setAttribute('aria-pressed',i===S.dance);
+  b.innerHTML=`<span class="k">${i+1}</span><span class="n">${d.name}</span><span class="lv ${d.level}">${d.level}</span><span class="d">${d.style}. ${d.desc}</span>`;
+  b.onclick=()=>selectDance(i); dancesEl.appendChild(b);
+});
+function selectDance(i){
+  S.dance=i; [...dancesEl.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i)); buildPlan(); renderSheet(); $('#hudDance').textContent=DANCES[i].name; $('#scriptOut').hidden=true;
+  // every dance starts from the top of the song
+  pause(); S.pos=0; S.fresh=false; play();
+}
+const rp=$('#robotPick');
+ROBOTS.forEach((r,i)=>{const b=document.createElement('button'); b.setAttribute('aria-pressed',i===S.robot); b.innerHTML=`<i style="background:${r.c}"></i>R${i+1}`; b.onclick=()=>{S.robot=i;[...rp.children].forEach((x,j)=>x.setAttribute('aria-pressed',j===i));}; rp.appendChild(b);});
+
+function renderSheet(){
+  const d=DANCES[S.dance];
+  $('#sheetTitle').textContent=d.name+' · choreography sheet';
+  $('#sheetMeta').textContent=`${S.bpm.toFixed(1)} BPM · ${S.totalBars} bars · ${S.sections.length} sections`;
+  $('#sheetDesc').textContent=d.desc;
+  const sm=$('#songmap'); sm.innerHTML='';
+  S.sections.forEach(s=>{const sp=document.createElement('span'); sp.textContent=`${fmt(S.offset+s.start*barSec())} ${SEC[s.type].n} (${s.bars} bars)`; sp.style.color=SEC[s.type].c; sm.appendChild(sp);});
+  const tb=$('#sheetBody'); tb.innerHTML='';
+  for(const t of ['intro','verse','chorus','break','outro']){
+    const sp=d.sec[t]; if(!S.sections.some(s=>s.type===t)) continue;
+    const forms=(Array.isArray(sp.form)?sp.form:[sp.form]).map(f=>FORMS[f].label).join(' → ');
+    const mv=items=>items.map(([m,b,f])=>`<span class="mv">${MOVES[m].label}<small>${b}${f==='end'?' · end':f==='start'?' · first':''}</small></span>`).join('');
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="sec"><i style="background:${SEC[t].c}"></i>${SEC[t].n}</td><td>${forms}</td><td>${mv(sp.moves)}${sp.solo?`<div class="mono" style="margin-top:6px">R3 solo: </div>${mv(sp.solo)}`:''}</td><td class="mono">${sp.canon?`${sp.canon} beat, ${ORDER[sp.order||'lr']}`:'In unison'}</td><td class="mono">${MIRROR[sp.mirror||'none']}</td>`;
+    tb.appendChild(tr);
+  }
+  $('#fBpm').textContent=+S.bpm.toFixed(1); $('#fBar').textContent=barSec().toFixed(3);
+}
+
+/* ---------- audio ---------- */
+let ac=null,master=null,src=null,timer=null,nextStep=0,noise=null;
+function ensureCtxNodes(){
+  if(master) return;
+  const comp=ac.createDynamicsCompressor(); master=ac.createGain(); master.gain.value=.85; master.connect(comp); comp.connect(ac.destination);
+  noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate); const d=noise.getChannelData(0); for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+}
+function ensureCtx(){
+  if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)();
+  ensureCtxNodes();
+  if(ac.state==='suspended') ac.resume();
+}
+const now=()=>S.playing?ac.currentTime-S.t0:S.pos;
+function kick(t,v){const o=ac.createOscillator(),g=ac.createGain(); o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(45,t+.12); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+.38); o.connect(g).connect(master); o.start(t); o.stop(t+.4);}
+function nz(t,v,type,f,dec){const s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain(); s.buffer=noise; fl.type=type; fl.frequency.value=f; g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+dec); s.connect(fl).connect(g).connect(master); s.start(t); s.stop(t+dec+.02);}
+const CHORDS=[[196,233.08,293.66],[155.56,196,233.08],[233.08,293.66,349.23],[174.61,220,261.63]];
+function pad(t,ci,type){
+  const len=barSec(), hi=type==='chorus', fl=ac.createBiquadFilter(), g=ac.createGain();
+  fl.type='lowpass'; fl.frequency.value=hi?1500:850; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(hi?.05:.035,t+.25); g.gain.linearRampToValueAtTime(0,t+len);
+  fl.connect(g).connect(master);
+  CHORDS[ci].forEach((f,i)=>{for(const det of [-6,6]){const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.value=f; o.detune.value=det+i; o.connect(fl); o.start(t); o.stop(t+len+.05);}});
+  if(type!=='intro'){const o=ac.createOscillator(),bg=ac.createGain(); o.frequency.value=CHORDS[ci][0]/2; bg.gain.setValueAtTime(.16,t); bg.gain.exponentialRampToValueAtTime(.001,t+len*.9); o.connect(bg).connect(master); o.start(t); o.stop(t+len);}
+}
+function voice(step,t){
+  const beat=step/2, inBar=step%8, type=S.sections[secIdxAt(beat)].type, hi=type==='chorus', on=step%2===0;
+  if(on){const k=type==='intro'?inBar===0:type==='break'?(inBar===0||inBar===4):true; if(k)kick(t,hi?1:.8);}
+  if((inBar===2||inBar===6)&&type!=='intro'&&type!=='break') nz(t,hi?.5:.35,'bandpass',1600,.18);
+  if(!on&&type!=='intro') nz(t,.1,'highpass',7500,.05);
+  if(hi&&!on&&inBar===7) nz(t+beatSec()/4,.07,'highpass',8000,.04);
+  if(inBar===0) pad(t,Math.floor(beat/4)%4,type);
+}
+function tick(){
+  const e8=beatSec()/2, max=S.totalBars*8;
+  while(nextStep<max){const t=S.t0+S.offset+nextStep*e8; if(t>ac.currentTime+.15)break; if(t>=ac.currentTime-.02)voice(nextStep,t); nextStep++;}
+}
+function play(){
+  ensureCtx();
+  if(S.loading&&!S.songBuf){S.pendingPlay=true; setStatus('Starting as soon as the song finishes loading…'); return;}
+  if(S.fresh){S.fresh=false; S.pos=0;}
+  if(S.pos>=duration()-.05) S.pos=0;
+  const st=ac.currentTime+.06; S.t0=st-S.pos; S.playing=true;
+  if(S.mode==='track'){src=ac.createBufferSource(); src.buffer=S.buffer; src.connect(master); src.start(st,S.pos);}
+  else{nextStep=Math.max(0,Math.ceil((S.pos-S.offset)/(beatSec()/2)-1e-6)); timer=setInterval(tick,25); tick();}
+  $('#play').innerHTML='❚❚ Pause'; $('#play').setAttribute('aria-label','Pause');
+}
+function pause(){
+  if(!S.playing) return; S.pos=now(); S.playing=false;
+  if(src){try{src.stop();}catch(e){} src.disconnect(); src=null;}
+  clearInterval(timer); timer=null;
+  $('#play').innerHTML='▶ Play'; $('#play').setAttribute('aria-label','Play');
+}
+function seek(t){const was=S.playing; pause(); S.pos=Math.max(0,Math.min(duration(),t)); if(was) play();}
+$('#play').onclick=()=>S.playing?pause():play();
+$('#restart').onclick=()=>seek(0);
+
+/* ---------- sync controls ---------- */
+function setStatus(h){$('#status').innerHTML=h;}
+function applyTempo(bpm,offset){
+  const was=S.playing; pause();
+  S.bpm=Math.max(60,Math.min(200,bpm)); S.offset=Math.max(0,offset);
+  $('#bpm').value=+S.bpm.toFixed(2); $('#offset').value=S.offset.toFixed(3);
+  if(S.mode==='track'&&S.frames) trackSections(); else {setSections(SONG_STRUCT); S.energy=Math.abs(S.bpm-130)<.01?SONG_ENERGY:null;}
+  if(was) play();
+}
+$('#bpm').addEventListener('change',e=>{const v=parseFloat(e.target.value); if(v>=60&&v<=200) applyTempo(v,S.offset);});
+$('#offset').addEventListener('change',e=>{const v=parseFloat(e.target.value); if(v>=0) applyTempo(S.bpm,v);});
+let taps=[];
+$('#tap').onclick=()=>{const t=performance.now(); taps=taps.filter(x=>t-x<3000); taps.push(t);
+  if(taps.length>=4){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1); applyTempo(60000/iv,S.offset); setStatus(`Tap tempo: <b>${S.bpm.toFixed(1)} BPM</b> from ${taps.length} taps.`);}
+  else setStatus(`Keep tapping on the beat… (${taps.length}/4)`);};
+$('#mark').onclick=()=>{const t=now(); applyTempo(S.bpm,t%barSec()); setStatus(`Bar 1 grid moved so a downbeat lands at <b>${fmt(t)}</b> (offset ${S.offset.toFixed(2)} s).`);};
+const SONG_STATUS='Playing <b>Telepathy Love</b>, measured at <b>130.00 BPM</b> with bar 1 at 0.015 s. That gives 96 bars and 9 sections, and the bass drop-out in bars 57–64 is the breakdown. Pick any dance and it starts from the top with the song.';
+$('#useGuide').onclick=()=>{pause(); S.frames=null; S.pos=0; S.buffer=S.songBuf; S.mode=S.songBuf?'track':'guide'; $('#useGuide').hidden=true; $('#srcLabel').textContent=S.songBuf?'Source: Telepathy Love (MP3)':'Source: guide beat'; applyTempo(130,SONG_OFFSET); setStatus(SONG_STATUS);};
+async function loadSong(){
+  setStatus('Loading <b>Telepathy Love</b>… 0%');
+  try{
+    const r=await fetch('telepathy-love.mp3'); if(!r.ok) throw new Error('http');
+    const total=+r.headers.get('content-length')||7095944; const chunks=[]; let got=0;
+    if(r.body&&r.body.getReader){const rd=r.body.getReader(); for(;;){const {done,value}=await rd.read(); if(done)break; chunks.push(value); got+=value.length; setStatus(`Loading <b>Telepathy Love</b>… ${Math.min(99,Math.round(got/total*100))}% (${(got/1048576).toFixed(1)} of ${(total/1048576).toFixed(1)} MB)`);}}
+    else {const u=new Uint8Array(await r.arrayBuffer()); chunks.push(u); got=u.length;}
+    const ab=new Uint8Array(got); let o=0; for(const c of chunks){ab.set(c,o); o+=c.length;}
+    if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();} ensureCtxNodes();
+    const buf=await new Promise((res,rej)=>{const p=ac.decodeAudioData(ab.buffer,res,rej); if(p&&p.catch)p.catch(rej);});
+    S.songBuf=buf; S.loading=false;
+    if(!S.playing&&!S.frames){S.buffer=buf; S.mode='track';}
+    $('#srcLabel').textContent='Source: Telepathy Love (MP3)'; setStatus(SONG_STATUS);
+    if(S.pendingPlay){S.pendingPlay=false; S.pos=0; S.fresh=false; play();}
+  }catch(err){
+    S.loading=false; $('#fileLbl').textContent='Load the song file';
+    setStatus('Tap <b>Load the song file</b> and pick your copy of Telepathy Love (MP3 or M4A). It locks onto the measured 130 BPM grid. Until then a <b>130 BPM guide beat</b> plays on the same bars.');
+    if(S.pendingPlay){S.pendingPlay=false; play();}
+  }
+}
+
+/* ---------- beat & section analysis ---------- */
+async function analyze(buf){
+  const sr=buf.sampleRate,n=buf.length,hop=512,nf=Math.floor(n/hop),fps=sr/hop;
+  const chs=[]; for(let c=0;c<buf.numberOfChannels;c++) chs.push(buf.getChannelData(c));
+  const off=new OfflineAudioContext(1,n,sr), s=off.createBufferSource(), lp=off.createBiquadFilter();
+  s.buffer=buf; lp.type='lowpass'; lp.frequency.value=140; s.connect(lp); lp.connect(off.destination); s.start();
+  const low=(await off.startRendering()).getChannelData(0);
+  const eF=new Float32Array(nf),eL=new Float32Array(nf), nc=chs.length;
+  for(let f=0;f<nf;f++){let a=0,b=0; const o=f*hop; for(let i=o;i<o+hop;i++){let m=0; for(let c=0;c<nc;c++)m+=chs[c][i]; m/=nc; a+=m*m; b+=low[i]*low[i];} eF[f]=Math.sqrt(a/hop); eL[f]=Math.sqrt(b/hop);}
+  const cL=x=>Math.log(1+60*x);
+  const on=new Float32Array(nf), kick=new Float32Array(nf);
+  for(let f=1;f<nf;f++){const dl=Math.max(0,cL(eL[f])-cL(eL[f-1])), df=Math.max(0,cL(eF[f])-cL(eF[f-1])); kick[f]=dl; on[f]=dl+.5*df;}
+  const on2=new Float32Array(nf); const W2=10; let acc=0;
+  for(let f=0;f<nf;f++){acc+=on[f]; if(f>=2*W2+1)acc-=on[f-2*W2-1]; const c=f-W2; if(c>=0) on2[c]=Math.max(0,on[c]-acc/(2*W2+1));}
+  const at=(a,x)=>{const i=Math.floor(x); if(i<0||i+1>=a.length)return 0; const r=x-i; return a[i]*(1-r)+a[i+1]*r;};
+  const score=bpm=>{const P=fps*60/bpm; let s=0; for(let f=0;f<nf;f+=2){const v=on2[f]; if(v) s+=v*(at(on2,f+P)+.5*at(on2,f+2*P)+.25*at(on2,f+4*P));} return s;};
+  let best=120,bs=-1;
+  for(let b=60;b<=190;b+=.5){const w=Math.exp(-.5*Math.pow(Math.log2(b/125)/1.1,2)); const sc=score(b)*w; if(sc>bs){bs=sc;best=b;}}
+  for(let b=best-.6;b<=best+.6;b+=.05){const w=Math.exp(-.5*Math.pow(Math.log2(b/125)/1.1,2)); const sc=score(b)*w; if(sc>bs){bs=sc;best=b;}}
+  if(best<95&&score(best*2)>.5*score(best)) best*=2; else if(best>175&&score(best/2)>.5*score(best)) best/=2;
+  const P=fps*60/best; let ph=0,ps=-1;
+  for(let phi=0;phi<P;phi+=.5){let s=0; for(let x=phi;x<nf;x+=P) s+=at(on2,x); if(s>ps){ps=s;ph=phi;}}
+  let dj=0,dsc=-1;
+  for(let j=0;j<4;j++){let s=0; for(let x=ph+j*P;x<nf;x+=4*P) s+=at(kick,x)+at(kick,x+1); if(s>dsc){dsc=s;dj=j;}}
+  const bar=240/best, offset=((ph+dj*P)/fps)%bar;
+  return {bpm:Math.round(best*100)/100,offset,eF,fps};
+}
+function trackSections(){
+  const {eF,fps}=S.frames, bs=barSec(), nb=Math.max(1,Math.ceil((S.buffer.duration-S.offset)/bs));
+  const en=[]; for(let b=0;b<nb;b++){const f0=Math.floor((S.offset+b*bs)*fps), f1=Math.min(eF.length,Math.floor((S.offset+(b+1)*bs)*fps)); let s=0,c=0; for(let f=f0;f<f1;f++){s+=eF[f];c++;} en.push(c?s/c:0);}
+  const mx=Math.max(...en)||1; S.energy=en.map(e=>e/mx);
+  const nB=Math.ceil(nb/4), blk=[]; for(let j=0;j<nB;j++){const sl=S.energy.slice(j*4,j*4+4); blk.push(sl.reduce((a,b)=>a+b,0)/sl.length);}
+  const so=[...blk].sort((a,b)=>a-b), q=p=>so[Math.min(so.length-1,Math.floor(p*so.length))];
+  const lo=q(.3),hi=q(.68);
+  let lv=blk.map(e=>e>=hi?2:e>=lo?1:0);
+  lv=lv.map((v,i)=>{if(i===0||i===lv.length-1)return v; const a=[lv[i-1],v,lv[i+1]].sort(); return a[1];});
+  const runs=[]; lv.forEach((v,i)=>{const bars=Math.min(4,nb-i*4); if(runs.length&&runs[runs.length-1].v===v) runs[runs.length-1].bars+=bars; else runs.push({v,bars});});
+  const list=runs.map((r,i)=>{let t=r.v===2?'chorus':r.v===1?'verse':'break'; if(i===0&&r.v<2&&r.bars<=16)t='intro'; else if(i===runs.length-1&&r.v<2&&runs.length>1)t='outro'; return [t,r.bars];});
+  if(!list.some(x=>x[0]==='chorus')){let bi=0; runs.forEach((r,i)=>{if(blk.length&&r.v>=runs[bi].v)bi=i;}); list[bi][0]='chorus';}
+  setSections(list);
+}
+$('#file').addEventListener('change',async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  pause(); ensureCtx(); setStatus(`Decoding <b>${f.name.replace(/</g,'&lt;')}</b>…`);
+  try{
+    const buf=await ac.decodeAudioData(await f.arrayBuffer());
+    if(Math.abs(buf.duration-177.37)<1.5){ // this is Telepathy Love: use the hand-checked grid and sections
+      S.songBuf=buf; S.buffer=buf; S.mode='track'; S.frames=null; S.loading=false; S.pos=0; S.fresh=false;
+      applyTempo(130,SONG_OFFSET); $('#fileLbl').textContent='Try another audio file'; $('#useGuide').hidden=true;
+      $('#srcLabel').textContent='Source: Telepathy Love'; setStatus(SONG_STATUS); e.target.value=''; return;
+    }
+    setStatus('Listening for the kick drum and finding the beat grid…'); await new Promise(r=>setTimeout(r,30));
+    const a=await analyze(buf);
+    S.buffer=buf; S.frames={eF:a.eF,fps:a.fps}; S.mode='track'; S.pos=0;
+    S.bpm=a.bpm; S.offset=a.offset; $('#bpm').value=a.bpm; $('#offset').value=a.offset.toFixed(2);
+    trackSections();
+    $('#useGuide').hidden=false; $('#srcLabel').textContent='Source: '+f.name;
+    const near=Math.abs(a.bpm-130)<1.5;
+    setStatus(`Detected <b>${a.bpm.toFixed(2)} BPM</b> ${near?'(matches the published 130)':'(published value is 130; type it in if this is off)'} · first downbeat at <b>${a.offset.toFixed(2)} s</b> · <b>${S.sections.length} sections</b> found from loudness. If the hits feel early or late, nudge “Bar 1 at”.`);
+  }catch(err){setStatus('That file could not be decoded. Try an MP3, M4A or WAV export of the track.');}
+  e.target.value='';
+});
+
+/* ---------- export ---------- */
+function buildScript(){
+  const d=DANCES[S.dance], total=S.totalBars*4, r=Math.round, out=[];
+  out.push('{');
+  out.push(`"song":"TELEPATHY LOVE - BNYX®, Clara La San","dance":${JSON.stringify(d.name)},"bpm":${S.bpm},"bar1_at_ms":${r(S.offset*1000)},"grid":"1/8 note",`);
+  out.push(`"columns":["t_ms","head_roll","torso_lean","R_shoulder","R_elbow","L_shoulder","L_elbow","R_hip","R_knee","L_hip","L_knee","turn_deg","hop_cm","stage_x_m","stage_z_m"],`);
+  out.push(`"conventions":"Degrees from neutral stance; R/L = robot's own side facing audience. Shoulder 0=down 90=out 180=up. Elbow + = forearm up/outward. Head/lean + = tilt toward audience's right. stage_x_m: 0 = centre, + = audience's right. stage_z_m: 0 = back, + = toward audience. hop assumes a 40 cm robot.",`);
+  out.push(`"sections":${JSON.stringify(S.sections.map(s=>({type:s.type,bar:s.start+1,bars:s.bars,t_ms:r((S.offset+s.start*barSec())*1000)})))},`);
+  out.push('"robots":[');
+  for(let ri=0;ri<5;ri++){
+    out.push(`{"id":"R${ri+1}","frames":[`);
+    const rows=[];
+    for(let b=0;b<=total+1e-6;b+=.5){const p=poseFor(ri,b), f=formPos(ri,b);
+      rows.push(JSON.stringify([r((S.offset+b*beatSec())*1000),r(p.head),r(p.lean),r(p.ls),r(p.le),r(p.rs),r(p.re),r(p.lh),r(p.lk),r(p.rh),r(p.rk),r(((p.spin%360)+360)%360),+(p.y*34).toFixed(1),+((f.x+p.x)*2).toFixed(2),+(f.d*1.5).toFixed(2)]));}
+    out.push(rows.join(',\n')+']}'+(ri<4?',':''));
+  }
+  out.push(']}');
+  return out.join('\n');
+}
+let toastT;
+function toast(m){let el=$('.toast'); if(!el){el=document.createElement('div'); el.className='toast'; document.body.appendChild(el);} el.textContent=m; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>el.hidden=true,2400);}
+$('#copy').onclick=()=>{
+  const txt=buildScript(), ta=$('#scriptOut'); ta.value=txt; ta.hidden=false;
+  const kb=(txt.length/1024).toFixed(0);
+  const fallback=()=>{ta.focus(); ta.select(); toast(`Script shown below (${kb} KB). Select all and copy.`);};
+  try{navigator.clipboard.writeText(txt).then(()=>toast(`Copied ${DANCES[S.dance].name} servo script (${kb} KB)`),fallback);}catch(e){fallback();}
+};
+
+/* ---------- keys + loop ---------- */
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea')) return;
+  if(e.code==='Space'){e.preventDefault(); S.playing?pause():play();}
+  else if(e.key>='1'&&e.key<='6') selectDance(+e.key-1);
+  else if(e.key==='ArrowRight') seek(now()+barSec());
+  else if(e.key==='ArrowLeft') seek(now()-barSec());
+});
+function loop(){
+  if(S.playing&&now()>=duration()){pause(); S.pos=duration();}
+  const pos=now(), sb=(pos-S.offset)/beatSec();
+  drawStage(sb); drawTimeline(pos); updateHUD(pos,sb);
+  requestAnimationFrame(loop);
+}
+resize(); setSections(SONG_STRUCT);
+S.pos=S.offset+24*barSec()+.1; // open on the first chorus so the still frame shows a real pose; Play starts from 0:00
+requestAnimationFrame(loop);
+loadSong();
+})();
+</script>
+
+
+</html>
