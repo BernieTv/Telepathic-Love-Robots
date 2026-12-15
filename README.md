@@ -99,6 +99,12 @@ python3 -m http.server 8000
 
 Serve it over HTTP rather than opening the file directly, because the browser needs `fetch` to load the MP3.
 
+## Analytics
+
+Self-hosted Umami (the `mpatia-analytics` Vercel project), reached at https://lisan-al-gaib-analytics.vercel.app.
+`analytics.js` loads the tracker and session recorder on the production domain only, and reports which dance is picked, own audio files loaded and servo scripts copied.
+To test it on another address, add `?lg_analytics=1` to the URL.
+
 ## Deploy
 
 Any static host works. For Vercel:

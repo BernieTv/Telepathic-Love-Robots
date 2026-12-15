@@ -195,6 +195,7 @@ td.sec i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-righ
   </section>
 </div>
 
+<script src="/analytics.js" defer></script>
 <script>
 (()=>{
 'use strict';
@@ -567,6 +568,7 @@ DANCES.forEach((d,i)=>{
 });
 function selectDance(i){
   S.dance=i; [...dancesEl.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i)); buildPlan(); renderSheet(); $('#hudDance').textContent=DANCES[i].name; $('#scriptOut').hidden=true;
+  if(window.LGTrack) LGTrack('Dance selected',{dance:DANCES[i].name});
   // every dance starts from the top of the song
   pause(); S.pos=0; S.fresh=false; play();
 }
@@ -729,6 +731,7 @@ function trackSections(){
 }
 $('#file').addEventListener('change',async e=>{
   const f=e.target.files[0]; if(!f) return;
+  if(window.LGTrack) LGTrack('Own audio loaded');
   pause(); ensureCtx(); setStatus(`Decoding <b>${f.name.replace(/</g,'&lt;')}</b>…`);
   try{
     const buf=await ac.decodeAudioData(await f.arrayBuffer());
@@ -773,6 +776,7 @@ function toast(m){let el=$('.toast'); if(!el){el=document.createElement('div'); 
 $('#copy').onclick=()=>{
   const txt=buildScript(), ta=$('#scriptOut'); ta.value=txt; ta.hidden=false;
   const kb=(txt.length/1024).toFixed(0);
+  if(window.LGTrack) LGTrack('Servo script copied',{dance:DANCES[S.dance].name});
   const fallback=()=>{ta.focus(); ta.select(); toast(`Script shown below (${kb} KB). Select all and copy.`);};
   try{navigator.clipboard.writeText(txt).then(()=>toast(`Copied ${DANCES[S.dance].name} servo script (${kb} KB)`),fallback);}catch(e){fallback();}
 };
